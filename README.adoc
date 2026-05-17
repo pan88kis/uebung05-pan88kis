@@ -1,0 +1,197 @@
+=  ProPra 2 Übung 5: Zustand in Webanwendungen
+06.11.2023
+:experimental:
+:icons: font
+:icon-set: octicon
+:source-highlighter: rouge
+ifdef::env-github[]
+:tip-caption: :bulb:
+:note-caption: :information_source:
+:important-caption: :heavy_exclamation_mark:
+:caution-caption: :fire:
+:warning-caption: :warning:
+endif::[]
+
+== Vorwort
+In dieser Woche schauen wir uns an, wie wir in unseren Webanwendungen Zustand über mehrere Requests halten können, was besonders für die Interaktivität der Webseite nützlich ist.
+Wir gucken uns verschiedene Möglichkeiten an, wie wir die Daten entweder auf unserem Server oder beim User behalten können.
+
+
+.Ziele der Übung:
+* Sessionattribute verwenden
+* stateless Informationen übertragen (HTTP+HTML-only)
+* Cookies speichern und lesen
+* SessionScope verwenden
+
+== Beispielanwendung
+
+Für die heutige Übung haben wir ein kleines Spiel `Burgertown` gebastelt. Idee ist es, sich über ein Spielfeld zu einem Ziel zu bewegen und dabei den Hindernissen auszuweichen.
+
+.Aufgabe:
+. Schauen Sie sich die Komponenten der Anwendung einmal an.
+
+
+== SessionAttributes
+Um auf dem Server Zustand zu halten, können wir Sessionattribute nutzen.
+Dabei wird ein Modelattribut so behandelt, dass dasselbe Objekt über mehrere Requests hinweg, d. h. für eine Session, existiert.
+
+
+.Aufgaben:
+. Führen Sie die gegebene Anwendung aus. Was stellen Sie fest?
+
+. Annotieren Sie die Methode `modelBoard()` so, dass die Rückgabe in einem Modelattribut `"board"` gespeichert wird.
+
++
+.Lösungshilfe
+[%collapsible]
+=======
+Verwenden Sie `@ModelAttribute(...)` mit dem gewünschten Namen.
+=======
+
+. Probieren Sie die Anwendung nun erneut aus. Welches Verhalten sehen Sie und warum?
+
+. Sorgen Sie dafür, dass das Modelattribut `"board"` als Sessionattribut gespeichert wird.
++
+.Lösungshilfe
+[%collapsible]
+=======
+Sie benötigen die `@SessionAttributes(...)`-Annotation mit dem gewünschten Attribut am Controller.
+=======
+
+[IMPORTANT]
+====
+Eine Session wird per Default nach 30 Minuten Inaktivität beendet.
+====
+
+== Stateless
+Wir möchten nun die Anzahl der benötigten Züge speichern. Dabei wollen wir die Anzahl „stateless“ (d. h. nur mit HTTP/HTML) übertragen. Das können wir in Form von Pfad- bzw. Queryparametern machen.
+
+.Aufgaben:
+. Fügen Sie auf der `mainpage` in dem `GET`-Formular ein hidden Inputfeld ein, mit dem die `currentSteps` mit dem anfänglichen Wert 0 übertragen werden.
++
+.Lösungshilfe
+[%collapsible]
+=======
+[source,html]
+----
+<input name="currentSteps" type="hidden" value="0">
+----
+=======
+
+. Injecten Sie `currentSteps` in der `game`-Methode als Modelattribut.
+
+. Fügen Sie auf der `game`-Seite in den `POST`-Formularen jeweils ein hidden Inputfeld ein, sodass der aktuelle Wert übertragen wird.
++
+.Lösungshilfe
+[%collapsible]
+=======
+Fügen Sie das Inputfeld wie bei Aufgabe 1 ein, aber verwenden Sie `th:value` mit Modelattribut `currentSteps`.
+=======
+
+. Passen Sie die `move`-Methode so an, dass die `currentSteps` entgegengenommen werden, um 1 erhöht werden und nach dem Redirect im Model vorhanden sind.
++
+.Lösungshilfe
+[%collapsible]
+=======
+Injecten Sie `currentSteps` und `RedirectAttributes`. Fügen Sie dann das Attribut mit `addFlashAttribute(...)` hinzu.
+=======
+
+. Testen Sie einmal, ob die Anzahl Züge korrekt angezeigt wird. Starten Sie unter http://localhost:8080/ ein neues Spiel.
+
+. Kann man bei Ihnen auch ein neues Spiel starten, indem man direkt http://localhost:8080/game aufruft? Warum nicht? (Sie müssen keine Anpassung vornehmen.)
+
+
+
+
+
+== Cookies
+Um Daten beim User zu speichern, verwenden wir Cookies. Diese werden vom Browser verwaltet und können vom User gelöscht werden.
+
+Wir möchten zum Beispiel, dass unser Highscore über eine Session hinaus erhalten bleibt.
+Wir speichern den Highscore als Cookiewert und wollen diesen Wert für die Darstellung auslesen.
+
+=== 1. Cookies auslesen
+
+Zunächst verwenden wir einen Standard-Wert, um uns das Auslesen von Cookies anzuschauen.
+
+.Aufgaben
+. Injecten Sie den Wert des Cookies `my_highscore` in die `game`- und `won`-Methode. Verwenden Sie die `@CookieValue` Annotation und setzen Sie den Defaultwert auf einen negativen Wert (z. B. -1).
++
+.Lösungshilfe
+[%collapsible]
+=======
+Verwenden Sie folgendes Schema:
+[source,java]
+----
+@CookieValue(name = "someName", defaultValue = "someDefaultValue") int myCookieValue
+----
+=======
++
+NOTE: Beachten Sie, dass der `defaultValue` hier stets ein String sein muss.
++
+
+. Befüllen Sie das Model jeweils mit einem korrekten Attribut, damit der Wert auf den Seiten angezeigt wird.
++
+.Lösungshilfe
+[%collapsible]
+=======
+Injecten Sie das Model und verwenden Sie `model.addAttribute("highscore",...)`.
+=======
+
+=== 2. Cookies erstellen
+
+Jetzt möchten wir auch die richtigen Werte in den Cookies speichern. Dafür müssen wir ein `javax.servlet.http.Cookie` erstellen und an ein `javax.servlet.http.HttpServletResponse`-Objekt übergeben.
+
+.Aufgaben
+. Kopieren Sie den folgenden Code in den `WebController` und versuchen Sie nachzuvollziehen, was hier gemacht wird.
++
+[source,java]
+----
+private void saveCookie(HttpServletResponse response, String name, Object value) {
+    Cookie cookie = new Cookie(name, Objects.toString(value));
+    cookie.setSecure(true);
+    cookie.setPath("/");
+    response.addCookie(cookie);
+}
+----
+
+. Injecten Sie ein `HttpServletResponse` Objekt nun in die `won`-Methode.
+
+. Passen Sie die `won`-Methode so an, dass bei einer Verbesserung des Highscores der Cookie mit `saveCookie` aktualisiert wird.
++
+.Lösungshilfe
+[%collapsible]
+=======
+Wenn der Wert von `currentSteps` kleiner ist als der bisherige `highscore` oder es noch keinen Highscore gibt (also der Wert von `highscore` negativ ist), dann sollte die `saveCookie`-Methode mit dem Wert von `currentSteps` aufgerufen werden.
+
+.Lösung
+[%collapsible]
+========
+[source,java]
+----
+if(currentSteps < highscore || highscore < 0) {
+    saveCookie(response, "my_highscore", currentSteps);
+}
+----
+========
+=======
+
+. Testen Sie, ob der Highscore korrekt gespeichert wird. Machen Sie sich ggf. auch damit vertraut, wie Sie in Ihrem Browser Cookies einer bestimmten Seite löschen können.
+
+. Was passiert eigentlich, wenn zwei Personen gleichzeitig in unterschiedlichen Browsern auf Ihre Anwendung zugreifen? Was passiert im selben Browser? Achten Sie auf:
+    - das Spielfeld
+    - die Anzahl Züge
+    - den Highscore
+
+TIP: Wenn Sie gerade keinen zweiten Browser zur Hand haben, können Sie auch ein privates/Inkognito-Fenster öffnen.
+
+== Bonus: SessionScope
+
+Nun wollen wir uns noch die Annotation `@SessionScope` anschauen. Durch diese Annotation wird der Controller für jede Benutzersitzung (Session) neu instanziiert.
+
+.Bonus-Aufgaben (wenn Zeit übrig ist):
+. Löschen Sie `@SessionAttributes(...)` und ersetzen Sie es durch `@SessionScope`. Führen Sie die Anwendung erneut aus. Was hat sich verändert?
+
+. Stellen Sie das alte Verhalten der Anwendung wieder her. Erstellen Sie eine initialiserte Instanzvariable des Typs `Board` und ändern Sie die mit `@ModelAttribute` annotierte Methode, sodass diese neu erstellte Instanzvariable zurückgegeben wird.
+
+. Ist die Verwendung von `@SessionScope` sinnvoller als `@SessionAttributes`? Warum? (Wochenblatt 5)
